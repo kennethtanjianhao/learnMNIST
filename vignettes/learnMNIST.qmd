@@ -23,3 +23,89 @@ par(mfrow=c(4,4))
 tail(order(predict(m1, type="response")), 16) -> inds
 for (i in 1:16)image(im1 <- matrix(allm$train$images[inds[i],], 28)[,28:1])
 ```
+
+---
+
+## Three most important improvements
+
+The following section does not modify or rerun the original MNIST code above. It demonstrates three improvements needed for a credible analysis.
+
+### 1. Use a reproducible, stratified train/validation split
+
+```{r improvement-split}
+set.seed(42)
+
+split_index <- caret::createDataPartition(
+  allm$train$labels,
+  p = 0.8,
+  list = FALSE
+)
+
+train_images <- allm$train$images[split_index, ]
+train_labels <- allm$train$labels[split_index]
+validation_images <- allm$train$images[-split_index, ]
+validation_labels <- allm$train$labels[-split_index]
+```
+
+A fixed seed makes the result reproducible, while `createDataPartition()` preserves the proportion of each digit in both sets. This prevents results from being measured on the same observations used to estimate the model.
+
+### 2. Fit PCA on training data only
+
+```{r improvement-pca}
+pca_fit <- irlba::prcomp_irlba(
+  train_images * 1.0,
+  n = 50,
+  center = TRUE,
+  scale. = FALSE
+)
+
+train_pca <- predict(pca_fit, train_images * 1.0)
+validation_pca <- predict(pca_fit, validation_images * 1.0)
+
+train_binary <- factor(
+  ifelse(train_labels == 4, "digit_4", "other"),
+  levels = c("other", "digit_4")
+)
+validation_binary <- factor(
+  ifelse(validation_labels == 4, "digit_4", "other"),
+  levels = c("other", "digit_4")
+)
+```
+
+PCA must learn its components from training data only. Applying the same fitted transformation to the validation images prevents validation information from leaking into preprocessing.
+
+### 3. Evaluate the digit-4 classifier on held-out data
+
+```{r improvement-evaluation}
+model_df <- data.frame(
+  y = train_binary,
+  train_pca
+)
+
+binary_model <- glm(
+  y ~ .,
+  data = model_df,
+  family = binomial()
+)
+
+validation_probability <- predict(
+  binary_model,
+  newdata = data.frame(validation_pca),
+  type = "response"
+)
+
+validation_prediction <- factor(
+  ifelse(validation_probability >= 0.5, "digit_4", "other"),
+  levels = c("other", "digit_4")
+)
+
+caret::confusionMatrix(
+  validation_prediction,
+  validation_binary,
+  positive = "digit_4"
+)
+```
+
+The confusion matrix reports held-out accuracy, sensitivity, specificity, and other classification measures. It is more meaningful than evaluating the model on the observations used to fit it.
+
+<!-- END OF ADDITION: The original code above is unchanged. -->
