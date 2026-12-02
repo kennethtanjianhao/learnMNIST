@@ -26,10 +26,6 @@ for (i in 1:16)image(im1 <- matrix(allm$train$images[inds[i],], 28)[,28:1])
 
 ---
 
-## Three most important improvements
-
-The following section does not modify or rerun the original MNIST code above. It demonstrates three improvements needed for a credible analysis.
-
 ### 1. Use a reproducible, stratified train/validation split
 
 ```{r improvement-split}
@@ -107,5 +103,3 @@ caret::confusionMatrix(
 ```
 
 The confusion matrix reports held-out accuracy, sensitivity, specificity, and other classification measures. It is more meaningful than evaluating the model on the observations used to fit it.
-
-<!-- END OF ADDITION: The original code above is unchanged. -->
